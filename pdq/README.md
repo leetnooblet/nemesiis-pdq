@@ -27,6 +27,23 @@ Do **not** trust PDQ Inventory `WindowsFeatures` or `HotFixes` tables that have 
 
 Offline hosts stay in a separate collection. Leave them offline until you intend to patch them.
 
+## 1b. Intrusion hunt (read-only)
+
+Second Inventory scanner, same timeout / Local System:
+
+| Field | Value |
+| --- | --- |
+| Name | NemesIIS Hunt |
+| Script | `scripts/Invoke-NemesIISHunt.ps1` |
+
+| Collection | Filter |
+| --- | --- |
+| Artifacts | Output contains `HUNT_RESULT   ARTIFACTS` |
+| Probed | Output contains `HUNT_RESULT   PROBED` |
+| Probed, all 400 | Output contains `HUNT_RESULT   PROBED_HTTP400` |
+
+Do not print or store full IIS request lines in tickets. The script already omits URIs.
+
 ## 2. Deploy the matching MSU
 
 One PDQ Deploy package **per OS / .NET combination**. Do not put every MSU in one package.

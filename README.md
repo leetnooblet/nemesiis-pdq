@@ -30,6 +30,7 @@ Do not commit `.msu` files to git.
 | [`scripts/Invoke-NemesIISScan.ps1`](scripts/Invoke-NemesIISScan.ps1) | Follow-on scan. Adds Windows 10 21H2/22H2 (**KB5137285**), client SKUs, and a `SCAN_RESULT` line based on file version. Use this if you also have Win10 IIS boxes. |
 | [`scripts/Install-NemesIISPatch.ps1`](scripts/Install-NemesIISPatch.ps1) | `wusa /quiet /norestart`. Treat exit **3010** as success. |
 | [`scripts/Confirm-NemesIISPatched.ps1`](scripts/Confirm-NemesIISPatched.ps1) | Post-reboot scan plus W3SVC/WAS. |
+| [`scripts/Invoke-NemesIISHunt.ps1`](scripts/Invoke-NemesIISHunt.ps1) | **Read-only intrusion check.** Field Effect disk IOCs, WinComponent tasks, new `.aspx` since 2026-12-08, IIS campaign-marker counts (no URIs printed). |
 
 Version 2 does **not** map Windows 10. That is how Win10 22H2 / .NET 4.8.1 hosts (KB5137285, `System.Web.dll` 4.8.9366.0) were missed until a later pass.
 
@@ -41,6 +42,7 @@ Version 2 does **not** map Windows 10. That is how Win10 22H2 / .NET 4.8.1 hosts
 4. Deploy `scripts/Install-NemesIISPatch.ps1 -MsuPath <file.msu>` as **LOCAL SYSTEM**. Treat `wusa` exit **3010** as success.
 5. Reboot.
 6. Run `scripts/Confirm-NemesIISPatched.ps1`. Pass only on `SCAN_RESULT   PATCHED` and the expected `System.Web.dll` version.
+7. Run `scripts/Invoke-NemesIISHunt.ps1` on internet-facing IIS (and any host that was vulnerable before the reboot). Patching does not remove a web shell.
 
 Package field notes: [pdq/README.md](pdq/README.md)
 
@@ -84,6 +86,17 @@ SCAN_RESULT   NO_FIX
 SCAN_RESULT   KB_PRESENT_REBOOT_OR_VERIFY
 SCAN_RESULT   UNKNOWN
 ```
+
+Hunt script:
+
+```text
+HUNT_RESULT   CLEAN
+HUNT_RESULT   PROBED_HTTP400
+HUNT_RESULT   PROBED
+HUNT_RESULT   ARTIFACTS
+```
+
+How to read those: [docs/intrusion-check.md](docs/intrusion-check.md)
 
 ## Safety
 

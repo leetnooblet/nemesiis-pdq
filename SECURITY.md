@@ -1,6 +1,6 @@
 # Security policy
 
-This repository is a **patch-and-verify** playbook for CVE-2026-142748.
+This repository is a **patch, verify, and hunt** playbook for CVE-2026-142748. The hunt script only looks for known leftover files, tasks, and IIS log *markers*. It does not send exploit requests and it does not print request URIs.
 
 Please do **not** open issues or pull requests that include:
 

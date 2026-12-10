@@ -4,7 +4,7 @@ Operational notes from a real PDQ Deploy / Inventory pass in December 2026. No e
 
 ## Detection
 
-1. **`System.Web.dll` FileVersion is the verdict.** `Get-HotFix` can miss the December KB after a later cumulative, and PDQ Inventory `HotFixes` / `WindowsFeatures` tables are often months stale. Re-run `Invoke-NemesIISScan.ps1`.
+1. **`System.Web.dll` FileVersion is the verdict.** `Get-HotFix` can miss the December KB after a later cumulative, and PDQ Inventory `HotFixes` / `WindowsFeatures` tables are often months stale. We also saw `Get-HotFix` list KB5137285 while the DLL was still the pre-patch build, and the patched DLL appear after reboot then revert until a later forced reboot. Re-run `Invoke-NemesIISScan.ps1` and believe the file version.
 2. **IIS without ASP.NET** is lower priority than IIS + ASP.NET, but still inventory it. The bug is in the ASP.NET runtime compilation pipeline on .NET Framework, not in IIS alone.
 3. **Client SKUs matter.** Windows 10 21H2/22H2 with .NET 4.8.1 is **KB5137285** (`4.8.9366.0`). `NemesIIS-Version2.ps1` only mapped Server 2016/2019/2022, so Win10 IIS boxes did not get an expected KB. A later scan (`Invoke-NemesIISScan.ps1`) added KB5137285.
 4. **Windows Server 2012 / 2012 R2** had no Microsoft .NET Framework security update listed as of 2026-12-10. Collection those hosts as `NO_FIX` and isolate or retire them. Do not pretend an MSU exists.
@@ -27,3 +27,5 @@ Operational notes from a real PDQ Deploy / Inventory pass in December 2026. No e
 
 13. Trigger a new PDQ Inventory scan after reboot or the next collection will still show last year’s features.
 14. Keep the `.msu` on the PDQ library share, not in git. Catalog filenames look like `windows10.0-kb5137285-x64-ndp481.msu`.
+15. **Patch and hunt are separate.** A host can be patched and still have been scanned (IIS logs full of `NEMESIIS` markers, all HTTP 400). Run `Invoke-NemesIISHunt.ps1`. Listed files/tasks mean incident response; HTTP 400-only probes on a patched box do not.
+16. **Do not paste exploit URIs into tickets or git.** Count markers and status codes. Field Effect: response codes do not prove RCE; `w3wp.exe` child processes do.
