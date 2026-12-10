@@ -6,7 +6,7 @@ Operational notes from a real PDQ Deploy / Inventory pass in December 2026. No e
 
 1. **`System.Web.dll` FileVersion is the verdict.** `Get-HotFix` can miss the December KB after a later cumulative, and PDQ Inventory `HotFixes` / `WindowsFeatures` tables are often months stale. Re-run `Invoke-NemesIISScan.ps1`.
 2. **IIS without ASP.NET** is lower priority than IIS + ASP.NET, but still inventory it. The bug is in the ASP.NET runtime compilation pipeline on .NET Framework, not in IIS alone.
-3. **Client SKUs matter.** Windows 10 21H2/22H2 with .NET 4.8.1 is **KB5137285** (`4.8.9366.0`). A Server 2022-only scan list will miss those boxes. We originally omitted KB5137285 from the first scan package.
+3. **Client SKUs matter.** Windows 10 21H2/22H2 with .NET 4.8.1 is **KB5137285** (`4.8.9366.0`). `NemesIIS-Version2.ps1` only mapped Server 2016/2019/2022, so Win10 IIS boxes did not get an expected KB. A later scan (`Invoke-NemesIISScan.ps1`) added KB5137285.
 4. **Windows Server 2012 / 2012 R2** had no Microsoft .NET Framework security update listed as of 2026-12-10. Collection those hosts as `NO_FIX` and isolate or retire them. Do not pretend an MSU exists.
 5. **Selector KBs are not the fix.** `KB5139773` (Windows 10 22H2 offering), `KB5139776` (Server 2022 offering), and similar rows only choose which .NET MSU to install. `Get-HotFix` should show the .NET article (`KB5137285`, `KB5137287`, …).
 

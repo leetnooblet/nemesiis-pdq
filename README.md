@@ -22,10 +22,21 @@ Confirm a host with the **file version of `System.Web.dll`**, then reboot so `w3
 
 Do not commit `.msu` files to git.
 
+## Scripts
+
+| File | What it is |
+| --- | --- |
+| [`scripts/NemesIIS-Version2.ps1`](scripts/NemesIIS-Version2.ps1) | **The scan we actually ran from PDQ.** IIS/ASP.NET, .NET release, `System.Web.dll`, expected Server 2016/2019/2022 KBs, `KB_STATUS` / `IIS_STATUS` summary. |
+| [`scripts/Invoke-NemesIISScan.ps1`](scripts/Invoke-NemesIISScan.ps1) | Follow-on scan. Adds Windows 10 21H2/22H2 (**KB5137285**), client SKUs, and a `SCAN_RESULT` line based on file version. Use this if you also have Win10 IIS boxes. |
+| [`scripts/Install-NemesIISPatch.ps1`](scripts/Install-NemesIISPatch.ps1) | `wusa /quiet /norestart`. Treat exit **3010** as success. |
+| [`scripts/Confirm-NemesIISPatched.ps1`](scripts/Confirm-NemesIISPatched.ps1) | Post-reboot scan plus W3SVC/WAS. |
+
+Version 2 does **not** map Windows 10. That is how Win10 22H2 / .NET 4.8.1 hosts (KB5137285, `System.Web.dll` 4.8.9366.0) were missed until a later pass.
+
 ## Quick path
 
-1. Copy `scripts/Invoke-NemesIISScan.ps1` into a PDQ Inventory PowerShell scanner (or a Deploy package that only collects output).
-2. Target hosts whose output contains `SCAN_RESULT   VULNERABLE` and `IIS_STATUS    INSTALLED`.
+1. Copy `scripts/NemesIIS-Version2.ps1` into a PDQ Deploy (or Inventory scanner) package if you want the exact scan we used. Prefer `Invoke-NemesIISScan.ps1` if you have Windows 10 IIS.
+2. Target IIS hosts that are `KB_STATUS NOT PATCHED` (Version 2) or `SCAN_RESULT   VULNERABLE` (follow-on scan).
 3. Download the MSU for that OS + .NET combination.
 4. Deploy `scripts/Install-NemesIISPatch.ps1 -MsuPath <file.msu>` as **LOCAL SYSTEM**. Treat `wusa` exit **3010** as success.
 5. Reboot.

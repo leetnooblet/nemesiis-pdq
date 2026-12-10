@@ -8,9 +8,9 @@ Create a PDQ Inventory **PowerShell scanner** (or a Deploy package whose only jo
 
 | Field | Value |
 | --- | --- |
-| Name | NemesIIS Scan |
+| Name | NemesIIS Scan (Version 2) |
 | Type | PowerShell |
-| Script | `scripts/Invoke-NemesIISScan.ps1` |
+| Script | `scripts/NemesIIS-Version2.ps1` (what we deployed) or `scripts/Invoke-NemesIISScan.ps1` (adds Win10 / KB5137285) |
 | Timeout | 120 seconds |
 | Run as | Local System |
 
