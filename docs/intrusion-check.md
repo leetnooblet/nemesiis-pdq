@@ -12,10 +12,11 @@ Pass only when the version matches the matrix in the root README (for example `4
 
 ## 2. Was it probed or compromised?
 
-Mass exploitation started 9 December 2026. Use both public write-ups:
+Mass exploitation started late 8 December 2026 (UTC). Use the public write-ups:
 
 - [Field Effect — mass exploitation IOCs](https://fieldeffect.com/blog/mass-exploitation-nemesiis-cve-2026-142748) (disk files, WinComponent tasks, campaign log markers)
 - [TrustedSec — NemesIIS: CVE-2026-142748, Detection, and Response](https://trustedsec.com/blog/nemesiis-detection-and-response) (Justin Elze, 10 Dec 2026: `w3wp.exe` → `vbc.exe` as the compiler lead, in-process execution with no web shell, extra request-shape markers, HTTPERR, Temporary ASP.NET Files, patch compatibility overrides)
+- [InsomniSec — 9 Dec 2026](https://insomnisec.com/posts/2026-12-09-nemesiis-iis-aspnet-cve-2026-142748_insomnisec_v7/) and [10 Dec 2026 update](https://insomnisec.com/posts/2026-12-10-nemesiis-update-mass-exploitation-offseq-check-cve-2026-142748_insomnisec_v3/) (CISA KEV, machine-key theft, IIS2Bleed, Huntress follow-on files, OffSeq)
 
 Deploy `scripts/Invoke-NemesIISHunt.ps1` as a **read-only** PDQ Inventory scanner or Deploy package (Local System). It does not print request URIs or process command lines.
 
@@ -33,7 +34,9 @@ The hunt looks for campaign leftovers (web shells named `w` + 8 hex, `C:\Windows
 | Extra signal | How the script reports it |
 | --- | --- |
 | `w3wp.exe` starts `vbc.exe` | `W3WP_VBC` count. Lead only (also happens after deploy, recycle, first hit). Not `ARTIFACTS` by itself |
-| `w3wp.exe` starts `cmd` / PowerShell / `whoami` / `certutil` / `hostname` | `ARTIFACTS` (`sysmon:w3wp-child`) |
+| `w3wp.exe` starts `cmd` / PowerShell / `whoami` / `hostname` / `ipconfig` / `tasklist` / `netstat` / `net` / `route` / `certutil` | `ARTIFACTS` (`sysmon:w3wp-child` or `4688:w3wp-child`) |
+| `nm-helper.exe`, `install.ps1` in Temp (Huntress miner/loader) | `ARTIFACTS` |
+| `UseLegacyPathHandling=true` | `LEGACY_PATH true` (reachability / hardening, not a KB bypass) |
 | Encoded Unicode quotes/line-separators, `aspnet_webadmin`, cookieless `(X(`, `NEMESIIS-RCE`, PoC User-Agents | Counted in IIS logs **and** HTTPERR. No URI printed. Do not require WinSxS or a cookieless token on every hit |
 | New files under Temporary ASP.NET Files since 2026-12-08 | Count + newest mtime only (legitimate compilation writes here too) |
 | Patch compatibility overrides | `PATCH_OVERRIDE true` if `DoNotSanitizeCodeDomPragmaFileName` or `UseLegacySuspiciousPhysicalPathCheck` looks enabled |
@@ -74,5 +77,18 @@ A 200 does not prove execution. A 500 can follow a successful payload. Keep “r
 - It will not send exploit requests or run a “confirm execution” scanner.
 - It will not print the probe URI (those strings are payloads).
 - It will not dump Temporary ASP.NET Files or `web.config` bodies.
-- It will not rotate ASP.NET machine keys (do that only after confirmed exploitation, after the patch and reboot).
+- It will not rotate ASP.NET machine keys. CrowdStrike and Rapid7 have seen keys stolen after NemesIIS. Rotate **only** after confirmed execution (`ARTIFACTS` / `SHELL_CHILD`), then patch and reboot. Do **not** rotate on `PROBED` or `PROBED_HTTP400` alone.
+- It will not install the December Windows cumulative (IIS2Bleed / CVE-2026-145705). That is a separate OS update from the .NET NemesIIS KB.
 - It will not decide internet exposure; if IIS logs show public `c-ip` values on port 80/443, the site is reachable from somewhere outside the host.
+
+## 4. If you find ARTIFACTS or SHELL_CHILD
+
+InsomniSec / Huntress order of operations:
+
+1. Isolate **before** a further reboot if you still need volatile evidence.
+2. Preserve IIS W3C logs, HTTPERR, and `C:\Windows\Temp\o_*.txt`.
+3. Regenerate machine keys for every affected app (and any app that shares those keys).
+4. Rotate app-pool identities, DB strings, and cloud creds stored on the box.
+5. Rebuild from known-good if you see GodPotato (`gp.exe`), a RAT, Cobalt Strike, or anything beyond discovery commands.
+
+`PROBED` / `PROBED_HTTP400` with no disk IOCs and `NO_SHELL_CHILD` is still the usual scanned internet-facing box. Do not rebuild or rotate keys on that alone.

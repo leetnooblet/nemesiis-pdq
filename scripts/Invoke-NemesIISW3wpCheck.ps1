@@ -3,7 +3,7 @@
 # Does not print command lines or request URIs.
 $ErrorActionPreference = 'Continue'
 $since = [datetime]'2026-12-08'
-$shellPat = 'cmd\.exe|powershell|pwsh\.exe|whoami\.exe|certutil\.exe|hostname\.exe|cscript\.exe|wscript\.exe|mshta\.exe'
+$shellPat = 'cmd\.exe|powershell|pwsh\.exe|whoami\.exe|certutil\.exe|hostname\.exe|ipconfig\.exe|tasklist\.exe|netstat\.exe|net\.exe|route\.exe|cscript\.exe|wscript\.exe|mshta\.exe'
 $vbcN = 0
 $shellN = 0
 $src = New-Object System.Collections.Generic.List[string]
@@ -83,7 +83,7 @@ if ($ev4688) {
             }
         } catch { }
         $isVbc = $newName -match '(?i)^vbc\.exe$'
-        $isShell = $newName -match '(?i)^(cmd|powershell|pwsh|whoami|certutil|hostname|cscript|wscript|mshta)\.exe$'
+        $isShell = $newName -match '(?i)^(cmd|powershell|pwsh|whoami|certutil|hostname|ipconfig|tasklist|netstat|net|route|cscript|wscript|mshta)\.exe$'
         if ($isVbc) {
             $vbcN++
             Write-Output ("4688 {0:s}  parent=w3wp.exe  child=vbc.exe  (compiler lead)" -f $e.TimeCreated)
@@ -106,7 +106,7 @@ Write-Output '=== 3. Prefetch (lead only; no parent process) ==='
 $pfDir = Join-Path $env:SystemRoot 'Prefetch'
 if (Test-Path -LiteralPath $pfDir) {
     $pf = @(Get-ChildItem -LiteralPath $pfDir -File -ErrorAction SilentlyContinue |
-        Where-Object { $_.LastWriteTime -ge $since -and $_.Name -match '^(VBC|CMD|POWERSHELL|PWSH|WHOAMI|CERTUTIL|HOSTNAME|CSCRIPT|WSCRIPT|MSHTA)\.EXE-' })
+        Where-Object { $_.LastWriteTime -ge $since -and $_.Name -match '^(VBC|CMD|POWERSHELL|PWSH|WHOAMI|CERTUTIL|HOSTNAME|IPCONFIG|TASKLIST|NETSTAT|NET|ROUTE|CSCRIPT|WSCRIPT|MSHTA)\.EXE-' })
     if ($pf.Count -eq 0) {
         Write-Output 'no matching Prefetch files since 2026-12-08 (Server SKUs often have Prefetch disabled)'
     } else {
@@ -132,7 +132,7 @@ try {
             $nm = $k.Name
             Write-Output ("live parent=w3wp pid={0}  child={1} pid={2}  (command line omitted)" -f $w.ProcessId, $nm, $k.ProcessId)
             if ($nm -match '(?i)^vbc\.exe$') { $vbcN++ }
-            if ($nm -match '(?i)^(cmd|powershell|pwsh|whoami|certutil|hostname|cscript|wscript|mshta)\.exe$') { $shellN++ }
+            if ($nm -match '(?i)^(cmd|powershell|pwsh|whoami|certutil|hostname|ipconfig|tasklist|netstat|net|route|cscript|wscript|mshta)\.exe$') { $shellN++ }
         }
     }
     if ($workers.Count -eq 0) { Write-Output 'no w3wp.exe running right now' }
@@ -152,7 +152,7 @@ Write-Output ("W3WP_SOURCES  {0}" -f $log)
 Write-Output ("W3WP_VBC      {0}" -f $vbcN)
 Write-Output ("W3WP_SHELL    {0}" -f $shellN)
 Write-Output ("W3WP_RESULT   {0}" -f $result)
-Write-Output 'NO_SHELL_CHILD = no cmd/powershell/whoami/certutil/hostname under w3wp in the logs we could read'
+Write-Output 'NO_SHELL_CHILD = no cmd/powershell/whoami/hostname/ipconfig/tasklist/netstat/net/route under w3wp in the logs we could read'
 Write-Output 'VBC_LEAD       = w3wp started vbc.exe (TrustedSec compiler lead; also happens after deploy/recycle/first-hit)'
 Write-Output 'SHELL_CHILD    = w3wp started a shell or recon binary — treat as incident, not a patch leftover'
 Write-Output 'NO_PROCESS_LOG = no Sysmon and no 4688 parent data. You cannot prove or disprove last night from process trees.'

@@ -10,9 +10,11 @@ MSRC entry: [CVE-2026-142748](https://msrc.microsoft.com/update-guide/vulnerabil
 
 ## What this is
 
-Unauthenticated remote code execution in the **ASP.NET runtime compilation** pipeline on **.NET Framework** hosted by IIS. .NET 5+ and ASP.NET Core are not affected. Microsoft rates exploitation more likely. There is no Microsoft workaround other than the update plus a restart.
+Unauthenticated remote code execution in the **ASP.NET runtime compilation** pipeline on **.NET Framework** hosted by IIS. .NET 5+ and ASP.NET Core are not affected. As of 10 Dec 2026 Microsoft lists it **Exploited: Yes** and it is in CISA KEV. A default IIS+ASP.NET site is enough. Products that sit on the same pipeline include Exchange (OWA/ECP, often SYSTEM), SharePoint, RD Web Access, WSUS, Citrix StoreFront, and other vendor ASP.NET apps — they take the **.NET Framework** update, not a separate product patch.
 
 Confirm a host with the **file version of `System.Web.dll`**, then reboot so `w3wp.exe` loads the new binary.
+
+Also install the December 8 **Windows** cumulative update. That is a different CVE: **IIS2Bleed (CVE-2026-145705)** in HTTP.sys. It can leak `web.config` / machine keys. NemesIIS is the .NET KB; IIS2Bleed is the OS KB. You want both.
 
 ## What you need
 
@@ -74,7 +76,9 @@ Use the **.NET Framework** KB, not the Windows “offering” KB (`KB5139772`, `
 
 .NET Framework 3.5 uses `Framework64\v2.0.50727\System.Web.dll`. Fixed 2.0 builds: `2.0.50727.9192` (21H2 and later, Server 2022/2025), `2.0.50727.9077` (1809 / Server 2019), `2.0.50727.8990` (1607 / Server 2016).
 
-**Windows Server 2012 and 2012 R2:** Microsoft had not listed a .NET Framework security update as of 2026-12-10. Inventory those hosts; do not invent a KB.
+On **Windows Server 2016**, KB5134786 (.NET 4.6.2–4.7.2) ships **inside** the monthly OS cumulative. .NET 4.8 on that SKU still needs **KB5137295**.
+
+**Windows Server 2012 and 2012 R2:** Microsoft had not listed a .NET Framework security update as of 2026-12-10. Inventory those hosts; do not invent a KB. Take them off the internet.
 
 Catalog example (Windows 10 22H2, .NET 4.8.1): `windows10.0-kb5137285-x64-ndp481.msu`
 
@@ -100,6 +104,7 @@ HUNT_RESULT   PROBED_HTTP400
 HUNT_RESULT   PROBED
 HUNT_RESULT   ARTIFACTS
 PATCH_OVERRIDE true
+LEGACY_PATH    true
 ```
 
 How to read those: [docs/intrusion-check.md](docs/intrusion-check.md)
@@ -119,6 +124,8 @@ Thank you to **Justin Elze** and **TrustedSec** for the [detection and response 
 
 ## Related work
 
+- [InsomniSec — 9 Dec 2026 advisory](https://insomnisec.com/posts/2026-12-09-nemesiis-iis-aspnet-cve-2026-142748_insomnisec_v7/) (what is affected, KB table, Huntress discovery commands).
+- [InsomniSec — 10 Dec 2026 update](https://insomnisec.com/posts/2026-12-10-nemesiis-update-mass-exploitation-offseq-check-cve-2026-142748_insomnisec_v3/) (mass exploitation, machine-key theft, IIS2Bleed, OffSeq hashes).
 - [TrustedSec — NemesIIS: CVE-2026-142748, Detection, and Response](https://trustedsec.com/blog/nemesiis-detection-and-response) (Justin Elze, 10 Dec 2026). Their public scanner is **active execution**; do not run it on production. Use the host checks here for patch state.
 - [Field Effect — mass exploitation of NemesIIS](https://fieldeffect.com/blog/mass-exploitation-nemesiis-cve-2026-142748) (campaign disk IOCs and tasks).
-- Detection helpers also exist at [offseq/nemesiis-check](https://github.com/offseq/nemesiis-check). This repo is the PDQ Deploy/Inventory packaging and the install/reboot/verify sequence.
+- [offseq/nemesiis-check](https://github.com/offseq/nemesiis-check) has **no exploit requests**. Verify file hashes before you run it (InsomniSec lists SHA-256 for commit `bffb494`). `nemesiis_exposure.py` is an authorized external fingerprint only — it cannot see patch level. This repo is the PDQ Deploy/Inventory packaging and the install/reboot/verify sequence.

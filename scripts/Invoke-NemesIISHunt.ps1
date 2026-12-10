@@ -8,11 +8,12 @@ Write-Output '=== CVE-2026-142748 (NemesIIS) hunt ==='
 Write-Output ("Computer : {0}" -f $env:COMPUTERNAME)
 Write-Output ("Time     : {0:yyyy-MM-dd HH:mm:ss}" -f (Get-Date))
 Write-Output ("Since    : {0:yyyy-MM-dd}" -f $since)
-Write-Output 'Source   : Field Effect mass-exploitation advisory; TrustedSec detection-and-response (compiler lead, extra markers, patch overrides)'
+Write-Output 'Source   : Field Effect; TrustedSec; InsomniSec (IIS2Bleed, machine keys, Huntress follow-on files)'
 Write-Output ''
 
 $hits = New-Object System.Collections.Generic.List[string]
 $overrideHits = 0
+$legacyHits = 0
 $vbc = 0
 $probe = 0
 $httperr = 0
@@ -59,6 +60,8 @@ $paths = @(
     'C:\Windows\Temp\svchost.exe',
     'C:\Windows\Temp\gp.exe',
     'C:\Windows\Temp\KB.tmp',
+    'C:\Windows\Temp\nm-helper.exe',
+    'C:\Windows\Temp\install.ps1',
     'C:\Windows\Temp\o',
     'C:\Windows\Temp\e',
     'C:\ProgramData\Microsoft\Windows\Start Menu\Programs\StartUp\WinComponent.lnk'
@@ -73,7 +76,7 @@ foreach ($p in $paths) {
     }
 }
 Get-ChildItem 'C:\Windows\Temp' -File -ErrorAction SilentlyContinue |
-    Where-Object { $_.LastWriteTime -ge $since -and $_.Name -match '^(o_.*\.txt|nmx_.*\.txt|zz_probe\.txt)$' } |
+    Where-Object { $_.LastWriteTime -ge $since -and $_.Name -match '^(o_.*\.txt|nmx_.*\.txt|zz_probe\.txt|install\.ps1|nm-helper\.exe)$' } |
     Select-Object -First 10 |
     ForEach-Object {
         Write-Output ("HIT  temp {0}  mtime={1:s}" -f $_.Name, $_.LastWriteTime)
@@ -131,7 +134,7 @@ Write-Output ''
 
 # Markers only. Do not print the matching line (URI / payload).
 # Includes Field Effect campaign strings plus TrustedSec request-shape / scanner fingerprints.
-$pat = 'NEMESIIS|ENDNMSS|X-Marker|X-Nemesiis|X-NemesIIS|zz_probe|ARTEX-P5|%E2%80%9D|%E2%80%9C|%EF%BC%82|%E2%80%A8|%E2%80%A9|%23ExternalSource|aspnet_webadmin|nemesiis-cve-2026-142748-poc|\(NemesIIS\)|exposure-check|NEMESIIS-RCE|NEMESIIS-END|\(X\('
+$pat = 'NEMESIIS|ENDNMSS|X-Marker|X-Nemesiis|X-NemesIIS|zz_probe|ARTEX-P5|%E2%80%9D|%E2%80%9C|%EF%BC%82|%E2%80%A8|%E2%80%A9|%23ExternalSource|aspnet_webadmin|nemesiis-cve-2026-142748-poc|\(NemesIIS\)|exposure-check|NEMESIIS-RCE|NEMESIIS-END|\(X\(|\(S\('
 
 Write-Output '=== 4. IIS log campaign markers (no URIs printed) ==='
 $logRoot = 'C:\inetpub\logs\LogFiles'
@@ -154,6 +157,7 @@ if (Test-Path $logRoot) {
 Write-Output 'HTTP 400 on these markers is consistent with a patched host rejecting the probe.'
 Write-Output 'TrustedSec: 200 can occur without execution; 500 can follow a successful payload. Codes do not decide RCE.'
 Write-Output 'Do not require WinSxS, cookieless tokens, or one fixed header. A known-page variant exists.'
+Write-Output 'OffSeq/InsomniSec: many exploit-shaped requests never reach IIS W3C logs — they stop in HTTPERR.'
 Write-Output ''
 
 Write-Output '=== 5. HTTPERR (requests that died before the app) ==='
@@ -195,7 +199,8 @@ Write-Output ''
 Write-Output '=== 7. Patch compatibility overrides ==='
 $switchNames = @(
     'Switch.System.CodeDom.Compiler.DoNotSanitizeCodeDomPragmaFileName',
-    'Switch.System.Web.UseLegacySuspiciousPhysicalPathCheck'
+    'Switch.System.Web.UseLegacySuspiciousPhysicalPathCheck',
+    'Switch.System.IO.UseLegacyPathHandling'
 )
 foreach ($hive in @(
     'HKLM:\SOFTWARE\Microsoft\.NETFramework\AppContext',
@@ -208,7 +213,9 @@ foreach ($hive in @(
         if ($props) { $val = $props.$n }
         if ($null -ne $val -and "$val" -ne '') {
             Write-Output ("override registry {0} {1}={2}" -f $hive, $short, $val)
-            if ("$val" -match '^(1|true)$') { $overrideHits++ }
+            if ("$val" -match '^(1|true)$') {
+                if ($n -match 'UseLegacyPathHandling') { $legacyHits++ } else { $overrideHits++ }
+            }
         }
     }
 }
@@ -222,20 +229,25 @@ foreach ($root in $webRoots) {
     $wc = Join-Path $root 'web.config'
     if (Test-Path -LiteralPath $wc) { $configFiles += $wc }
 }
-$configPat = 'DoNotSanitizeCodeDomPragmaFileName|UseLegacySuspiciousPhysicalPathCheck'
+$configPat = 'DoNotSanitizeCodeDomPragmaFileName|UseLegacySuspiciousPhysicalPathCheck|UseLegacyPathHandling'
 foreach ($f in ($configFiles | Select-Object -Unique)) {
     if (-not (Test-Path -LiteralPath $f)) { continue }
     $matches = Select-String -LiteralPath $f -Pattern $configPat -ErrorAction SilentlyContinue | Select-Object -First 8
     foreach ($m in $matches) {
         $which = 'UseLegacySuspiciousPhysicalPathCheck'
         if ($m.Line -match 'DoNotSanitizeCodeDomPragmaFileName') { $which = 'DoNotSanitizeCodeDomPragmaFileName' }
+        elseif ($m.Line -match 'UseLegacyPathHandling') { $which = 'UseLegacyPathHandling' }
         $enabled = [bool]($m.Line -match '(?i)(=\s*true|=true|"true"|value\s*=\s*"1")')
         Write-Output ("override config {0}  switch={1}  looksEnabled={2}" -f $f, $which, $enabled)
-        if ($enabled) { $overrideHits++ }
+        if ($enabled) {
+            if ($which -eq 'UseLegacyPathHandling') { $legacyHits++ } else { $overrideHits++ }
+        }
     }
 }
 Write-Output ("PATCH_OVERRIDE {0}" -f $(if ($overrideHits -gt 0) { 'true' } else { 'false' }))
-Write-Output 'true means a December 2026 protection may be switched off. Investigate; it is not by itself proof of RCE.'
+Write-Output ("LEGACY_PATH    {0}" -f $(if ($legacyHits -gt 0) { 'true' } else { 'false' }))
+Write-Output 'PATCH_OVERRIDE true means a December 2026 protection may be switched off. Investigate; it is not by itself proof of RCE.'
+Write-Output 'LEGACY_PATH true (UseLegacyPathHandling) is a pre-patch reachability factor / interim hardening check, not a bypass of the KB.'
 Write-Output ''
 
 Write-Output '=== 8. w3wp children (Sysmon, 4688, Prefetch, live) ==='
@@ -256,7 +268,7 @@ if ($sys) {
                 $vbc++
                 Write-Output ("sysmon {0:s} EventID=1 (w3wp spawned vbc.exe; command line omitted)" -f $_.TimeCreated)
             }
-            if ($_.Message -match 'cmd\.exe|powershell|pwsh|whoami|certutil|hostname') {
+            if ($_.Message -match 'cmd\.exe|powershell|pwsh|whoami|certutil|hostname|ipconfig|tasklist|netstat|net\.exe|route\.exe') {
                 $n++
                 $shellN++
                 Write-Output ("sysmon {0:s} EventID=1 (w3wp child match; command line omitted)" -f $_.TimeCreated)
@@ -265,8 +277,8 @@ if ($sys) {
     } catch {
         Write-Output ("sysmon query failed: {0}" -f $_.Exception.Message)
     }
-    Write-Output ("sysmon w3wp->vbc count={0} (compiler lead; also happens after deploy/recycle/first-hit)" -f $vbc)
-    if ($n -eq 0) { Write-Output 'sysmon present; no w3wp cmd/powershell/whoami/certutil/hostname matches in the sampled Event ID 1 events since 2026-12-08' }
+    Write-Output ("sysmon w3wp->vbc count={0} (compiler lead; Huntress often saw pairs; also happens after deploy/recycle/first-hit)" -f $vbc)
+    if ($n -eq 0) { Write-Output 'sysmon present; no w3wp shell/recon children in the sampled Event ID 1 events since 2026-12-08' }
     if ($n -gt 0) { [void]$hits.Add('sysmon:w3wp-child') }
 } else {
     Write-Output 'sysmon log absent (common). The hunter cannot see last-night process trees from Sysmon on this host.'
@@ -302,7 +314,7 @@ try {
         if ($newName -match '(?i)^vbc\.exe$') {
             $vbc++
             Write-Output ("4688 {0:s}  parent=w3wp  child=vbc.exe (compiler lead)" -f $e.TimeCreated)
-        } elseif ($newName -match '(?i)^(cmd|powershell|pwsh|whoami|certutil|hostname|cscript|wscript|mshta)\.exe$') {
+        } elseif ($newName -match '(?i)^(cmd|powershell|pwsh|whoami|certutil|hostname|ipconfig|tasklist|netstat|net|route|cscript|wscript|mshta)\.exe$') {
             $shellN++
             [void]$hits.Add('4688:w3wp-child')
             Write-Output ("4688 {0:s}  parent=w3wp  child={1} (command line omitted)" -f $e.TimeCreated, $newName)
@@ -318,7 +330,7 @@ try {
 $pfDir = Join-Path $env:SystemRoot 'Prefetch'
 if (Test-Path -LiteralPath $pfDir) {
     $pf = @(Get-ChildItem -LiteralPath $pfDir -File -ErrorAction SilentlyContinue |
-        Where-Object { $_.LastWriteTime -ge $since -and $_.Name -match '^(VBC|CMD|POWERSHELL|PWSH|WHOAMI|CERTUTIL|HOSTNAME)\.EXE-' })
+        Where-Object { $_.LastWriteTime -ge $since -and $_.Name -match '^(VBC|CMD|POWERSHELL|PWSH|WHOAMI|CERTUTIL|HOSTNAME|IPCONFIG|TASKLIST|NETSTAT|NET|ROUTE)\.EXE-' })
     if ($pf.Count -gt 0) {
         [void]$w3wpSources.Add('PREFETCH')
         foreach ($f in $pf | Select-Object -First 15) {
@@ -339,7 +351,7 @@ try {
         foreach ($k in $kids) {
             $live++
             Write-Output ("live w3wp pid={0} child={1}  (now only; command line omitted)" -f $w.ProcessId, $k.Name)
-            if ($k.Name -match '(?i)^(cmd|powershell|pwsh|whoami|certutil|hostname)\.exe$') {
+            if ($k.Name -match '(?i)^(cmd|powershell|pwsh|whoami|certutil|hostname|ipconfig|tasklist|netstat|net|route)\.exe$') {
                 $shellN++
                 [void]$hits.Add('live:w3wp-child')
             }
@@ -375,6 +387,7 @@ Write-Output ("W3WP_CHECK    {0}" -f $w3wpCheck)
 Write-Output ("W3WP_VBC      {0}" -f $vbc)
 Write-Output ("W3WP_SHELL    {0}" -f $shellN)
 Write-Output ("PATCH_OVERRIDE {0}" -f $(if ($overrideHits -gt 0) { 'true' } else { 'false' }))
+Write-Output ("LEGACY_PATH    {0}" -f $(if ($legacyHits -gt 0) { 'true' } else { 'false' }))
 Write-Output ("HUNT_RESULT   {0}" -f $result)
 Write-Output 'CLEAN          = no listed files/tasks and no IIS/HTTPERR campaign markers'
 Write-Output 'PROBED_HTTP400 = scanners hit IIS/HTTPERR; every counted response was 400; no listed artifacts'

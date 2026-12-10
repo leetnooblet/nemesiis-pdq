@@ -36,4 +36,5 @@ foreach ($hive in @(
 }
 Write-Output ("PATCH_OVERRIDE {0}" -f $(if ($override -gt 0) { 'true' } else { 'false' }))
 Write-Output 'If true, a December 2026 filename/path protection may be switched off. See https://trustedsec.com/blog/nemesiis-detection-and-response'
+Write-Output 'Also install the December Windows cumulative for IIS2Bleed (CVE-2026-145705). That is not this .NET KB.'
 exit 0
