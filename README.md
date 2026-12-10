@@ -92,6 +92,10 @@ SCAN_RESULT   UNKNOWN
 - `.gitignore` excludes `.msu` / `.dll` / secrets.
 - Always reboot IIS after install. A patched file on disk with an old `w3wp.exe` is still exposed.
 
+## Acknowledgments
+
+Thank you to **Logan Steese** and **Strike Team** for the documents that made this PDQ scan, patch, and verify sequence possible.
+
 ## Related work
 
 Detection helpers also exist at [offseq/nemesiis-check](https://github.com/offseq/nemesiis-check). This repo is the PDQ Deploy/Inventory packaging and the install/reboot/verify sequence.
