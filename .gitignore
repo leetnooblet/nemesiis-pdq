@@ -1,0 +1,11 @@
+*.msu
+*.cab
+*.dll
+*.exe
+updates/
+.pdq-output/
+.env
+*.pfx
+*.key
+Thumbs.db
+.DS_Store
