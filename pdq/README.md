@@ -1,5 +1,7 @@
 # PDQ Deploy and Inventory packages
 
+**If you have not used PDQ much, start at [how-to-run.md](how-to-run.md)** (New Package → PowerShell → paste → Deploy Once → Output).
+
 These packages assume **PDQ Deploy** and **PDQ Inventory** on a Windows console. They do not ship Microsoft `.msu` files. Download those from the [Microsoft Update Catalog](https://www.catalog.update.microsoft.com/).
 
 ## 1. Inventory scan (find hosts)

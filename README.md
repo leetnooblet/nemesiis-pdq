@@ -44,6 +44,8 @@ Version 2 does **not** map Windows 10. That is how Win10 22H2 / .NET 4.8.1 hosts
 6. Run `scripts/Confirm-NemesIISPatched.ps1`. Pass only on `SCAN_RESULT   PATCHED` and the expected `System.Web.dll` version.
 7. Run `scripts/Invoke-NemesIISHunt.ps1` on internet-facing IIS (and any host that was vulnerable before the reboot). Patching does not remove a web shell.
 
+**New to PDQ?** Click-through: [pdq/how-to-run.md](pdq/how-to-run.md) (paste a script into Deploy, Deploy Once, read Output).
+
 Package field notes: [pdq/README.md](pdq/README.md)
 
 What bit us in production: [docs/lessons-learned.md](docs/lessons-learned.md)
