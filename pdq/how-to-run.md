@@ -55,6 +55,8 @@ HUNT_RESULT   ARTIFACTS
 
 If the computer is offline, PDQ will fail that target. Leave it; do not reboot it to make the deploy succeed.
 
+If hunt output is `HUNT_RESULT   PROBED` and you saw no file/task hits: that is **not** proof of compromise. Make another package from `scripts\Invoke-NemesIISW3wpCheck.ps1`, Deploy Once on **that one computer**, and read `W3WP_RESULT`. Details: [docs/intrusion-check.md](../docs/intrusion-check.md#3-how-to-check-w3wp-markers-easy).
+
 ### A3. Install the .NET update (separate package)
 
 One package **per** Windows + .NET combination. Example: Windows 10 22H2 with .NET 4.8.1 = **KB5137285**.

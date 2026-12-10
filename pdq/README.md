@@ -46,6 +46,17 @@ Second Inventory scanner, Local System, timeout **180** seconds:
 
 Do not print or store full IIS request lines in tickets. The script already omits URIs.
 
+## 1c. w3wp child check (one PROBED host)
+
+If hunt is `PROBED` with no disk IOCs, Deploy Once `scripts/Invoke-NemesIISW3wpCheck.ps1` (Local System, 120 seconds) on that computer only.
+
+| Output | Meaning |
+| --- | --- |
+| `W3WP_RESULT   NO_SHELL_CHILD` | No shell/recon child of `w3wp` in the logs we could read |
+| `W3WP_RESULT   VBC_LEAD` | Compiler lead; also happens after deploy/recycle/first-hit |
+| `W3WP_RESULT   SHELL_CHILD` | Incident, not a patch leftover |
+| `W3WP_SOURCES  NO_PROCESS_LOG` | No Sysmon and no 4688 parent data — you cannot reconstruct last night |
+
 ## 2. Deploy the matching MSU
 
 One PDQ Deploy package **per OS / .NET combination**. Do not put every MSU in one package.

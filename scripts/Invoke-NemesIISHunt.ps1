@@ -238,35 +238,125 @@ Write-Output ("PATCH_OVERRIDE {0}" -f $(if ($overrideHits -gt 0) { 'true' } else
 Write-Output 'true means a December 2026 protection may be switched off. Investigate; it is not by itself proof of RCE.'
 Write-Output ''
 
-Write-Output '=== 8. Sysmon w3wp children (if present) ==='
+Write-Output '=== 8. w3wp children (Sysmon, 4688, Prefetch, live) ==='
+$w3wpSources = New-Object System.Collections.Generic.List[string]
+$shellN = 0
 $sys = Get-WinEvent -ListLog 'Microsoft-Windows-Sysmon/Operational' -ErrorAction SilentlyContinue
 if ($sys) {
+    [void]$w3wpSources.Add('SYSMON')
     $n = 0
     try {
         Get-WinEvent -FilterHashtable @{
             LogName   = 'Microsoft-Windows-Sysmon/Operational'
             Id        = 1
             StartTime = $since
-        } -MaxEvents 40 -ErrorAction Stop | ForEach-Object {
+        } -MaxEvents 80 -ErrorAction Stop | ForEach-Object {
             if ($_.Message -notmatch 'w3wp') { return }
-            if ($_.Message -match 'vbc.exe') {
+            if ($_.Message -match 'vbc\.exe') {
                 $vbc++
                 Write-Output ("sysmon {0:s} EventID=1 (w3wp spawned vbc.exe; command line omitted)" -f $_.TimeCreated)
             }
-            if ($_.Message -match 'cmd.exe|powershell|pwsh|whoami|certutil|hostname') {
+            if ($_.Message -match 'cmd\.exe|powershell|pwsh|whoami|certutil|hostname') {
                 $n++
+                $shellN++
                 Write-Output ("sysmon {0:s} EventID=1 (w3wp child match; command line omitted)" -f $_.TimeCreated)
             }
         }
     } catch {
         Write-Output ("sysmon query failed: {0}" -f $_.Exception.Message)
     }
-    Write-Output ("sysmon w3wp->vbc count={0} (TrustedSec compiler lead; also happens after deploy/recycle/first-hit)" -f $vbc)
+    Write-Output ("sysmon w3wp->vbc count={0} (compiler lead; also happens after deploy/recycle/first-hit)" -f $vbc)
     if ($n -eq 0) { Write-Output 'sysmon present; no w3wp cmd/powershell/whoami/certutil/hostname matches in the sampled Event ID 1 events since 2026-12-08' }
     if ($n -gt 0) { [void]$hits.Add('sysmon:w3wp-child') }
 } else {
-    Write-Output 'sysmon log absent — cannot confirm or deny w3wp spawning vbc/cmd/powershell'
+    Write-Output 'sysmon log absent (common). The hunter cannot see last-night process trees from Sysmon on this host.'
 }
+
+$xml4688 = @"
+<QueryList>
+  <Query Id="0" Path="Security">
+    <Select Path="Security">
+      *[System[(EventID=4688) and TimeCreated[@SystemTime>='$($since.ToUniversalTime().ToString('o'))']]]
+      and
+      *[EventData[Data[@Name='ParentProcessName'][contains(., 'w3wp')]]]
+    </Select>
+  </Query>
+</QueryList>
+"@
+try {
+    $ev4688 = @(Get-WinEvent -FilterXml $xml4688 -MaxEvents 40 -ErrorAction Stop)
+    [void]$w3wpSources.Add('EVENT4688')
+    if ($ev4688.Count -eq 0) {
+        Write-Output 'no Security 4688 events with parent w3wp since 2026-12-08'
+    }
+    foreach ($e in $ev4688) {
+        $newName = '?'
+        try {
+            $xd = [xml]$e.ToXml()
+            foreach ($d in $xd.Event.EventData.Data) {
+                if ($d.Name -eq 'NewProcessName') {
+                    $newName = try { [IO.Path]::GetFileName($d.'#text') } catch { '?' }
+                }
+            }
+        } catch { }
+        if ($newName -match '(?i)^vbc\.exe$') {
+            $vbc++
+            Write-Output ("4688 {0:s}  parent=w3wp  child=vbc.exe (compiler lead)" -f $e.TimeCreated)
+        } elseif ($newName -match '(?i)^(cmd|powershell|pwsh|whoami|certutil|hostname|cscript|wscript|mshta)\.exe$') {
+            $shellN++
+            [void]$hits.Add('4688:w3wp-child')
+            Write-Output ("4688 {0:s}  parent=w3wp  child={1} (command line omitted)" -f $e.TimeCreated, $newName)
+        } else {
+            Write-Output ("4688 {0:s}  parent=w3wp  child={1}" -f $e.TimeCreated, $newName)
+        }
+    }
+} catch {
+    Write-Output ("4688 query failed: {0}" -f $_.Exception.Message)
+    Write-Output 'If Audit Process Creation was off, last-night w3wp children are not in the Security log.'
+}
+
+$pfDir = Join-Path $env:SystemRoot 'Prefetch'
+if (Test-Path -LiteralPath $pfDir) {
+    $pf = @(Get-ChildItem -LiteralPath $pfDir -File -ErrorAction SilentlyContinue |
+        Where-Object { $_.LastWriteTime -ge $since -and $_.Name -match '^(VBC|CMD|POWERSHELL|PWSH|WHOAMI|CERTUTIL|HOSTNAME)\.EXE-' })
+    if ($pf.Count -gt 0) {
+        [void]$w3wpSources.Add('PREFETCH')
+        foreach ($f in $pf | Select-Object -First 15) {
+            Write-Output ("prefetch {0}  mtime={1:s}  (no parent — not proof it was w3wp)" -f $f.Name, $f.LastWriteTime)
+        }
+    } else {
+        Write-Output 'no matching Prefetch files since 2026-12-08 (often disabled on Server)'
+    }
+} else {
+    Write-Output 'Prefetch directory absent'
+}
+
+try {
+    $workers = @(Get-CimInstance Win32_Process -Filter "Name = 'w3wp.exe'" -ErrorAction Stop)
+    $live = 0
+    foreach ($w in $workers) {
+        $kids = @(Get-CimInstance Win32_Process -Filter ("ParentProcessId = {0}" -f $w.ProcessId) -ErrorAction SilentlyContinue)
+        foreach ($k in $kids) {
+            $live++
+            Write-Output ("live w3wp pid={0} child={1}  (now only; command line omitted)" -f $w.ProcessId, $k.Name)
+            if ($k.Name -match '(?i)^(cmd|powershell|pwsh|whoami|certutil|hostname)\.exe$') {
+                $shellN++
+                [void]$hits.Add('live:w3wp-child')
+            }
+        }
+    }
+    if ($workers.Count -eq 0) {
+        Write-Output 'no w3wp.exe running right now'
+    } elseif ($live -eq 0) {
+        Write-Output 'w3wp running; no live children (last-night activity would not show here)'
+    }
+} catch {
+    Write-Output ("live process query failed: {0}" -f $_.Exception.Message)
+}
+
+$w3wpCheck = if ($w3wpSources.Count -gt 0) { ($w3wpSources | Select-Object -Unique) -join ',' } else { 'NO_PROCESS_LOG' }
+Write-Output ("W3WP_CHECK    {0}" -f $w3wpCheck)
+Write-Output 'Need more detail on one PROBED host? Run scripts/Invoke-NemesIISW3wpCheck.ps1 (same checks, easier to read).'
 Write-Output ''
 
 $result = 'CLEAN'
@@ -281,14 +371,18 @@ Write-Output '=== Summary ==='
 Write-Output ("DISK_HITS     {0}" -f $hits.Count)
 Write-Output ("IIS_PROBES    {0}" -f $probe)
 Write-Output ("HTTPERR_HITS  {0}" -f $httperr)
+Write-Output ("W3WP_CHECK    {0}" -f $w3wpCheck)
 Write-Output ("W3WP_VBC      {0}" -f $vbc)
+Write-Output ("W3WP_SHELL    {0}" -f $shellN)
 Write-Output ("PATCH_OVERRIDE {0}" -f $(if ($overrideHits -gt 0) { 'true' } else { 'false' }))
 Write-Output ("HUNT_RESULT   {0}" -f $result)
 Write-Output 'CLEAN          = no listed files/tasks and no IIS/HTTPERR campaign markers'
 Write-Output 'PROBED_HTTP400 = scanners hit IIS/HTTPERR; every counted response was 400; no listed artifacts'
 Write-Output 'PROBED         = campaign markers in IIS or HTTPERR; mixed or non-400 status; still no listed artifacts'
-Write-Output 'ARTIFACTS      = a listed file, task, Run key, new aspx, or Sysmon w3wp child (shell/recon) match'
+Write-Output 'ARTIFACTS      = a listed file, task, Run key, new aspx, or w3wp shell/recon child'
 Write-Output 'w3wp->vbc and Temporary ASP.NET Files counts are leads, not ARTIFACTS by themselves.'
+Write-Output 'W3WP_CHECK NO_PROCESS_LOG = no Sysmon and no 4688 parent data; you cannot prove or disprove last-night execution from a process tree.'
+Write-Output 'PROBED + no disk IOCs + no shell child is the usual internet-facing scanned box. HTTP codes still do not prove RCE.'
 Write-Output 'Patching does not remove a web shell, winsvc.exe, or in-process access. Treat ARTIFACTS as incident response, not a patch job.'
 Write-Output 'Done.'
 exit 0

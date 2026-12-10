@@ -25,7 +25,7 @@ Do **not** run public NemesIIS scanners or PoCs against production to “confirm
 | --- | --- | --- |
 | `CLEAN` | No listed files/tasks and no IIS campaign markers | Keep the patch current |
 | `PROBED_HTTP400` | Scanners hit IIS; every counted hit was HTTP 400; no listed artifacts | Typical on a **patched** internet-facing box. Still rotate nothing unless you have other evidence |
-| `PROBED` | Markers in logs, mixed status codes, no listed artifacts | Pull endpoint telemetry (`w3wp.exe` spawning `cmd` / PowerShell). HTTP codes do **not** prove RCE |
+| `PROBED` | Markers in logs, mixed status codes, no listed artifacts | **Not proof of RCE.** Run `scripts/Invoke-NemesIISW3wpCheck.ps1` on that one host. HTTP codes do **not** prove execution |
 | `ARTIFACTS` | `winsvc.exe`, Temp payloads, WinComponent/WinUpdate/WinWatchdog, new `.aspx`, or Sysmon `w3wp` child | Incident: isolate, preserve logs, do not treat patching as cleanup |
 
 The hunt looks for campaign leftovers (web shells named `w` + 8 hex, `C:\Windows\Temp\svc.exe` / `p.ps1` / `s.b64` / `svchost.exe`, `C:\ProgramData\winsvc.exe`, those three scheduled tasks) **and** TrustedSec leads:
@@ -38,7 +38,34 @@ The hunt looks for campaign leftovers (web shells named `w` + 8 hex, `C:\Windows
 | New files under Temporary ASP.NET Files since 2026-12-08 | Count + newest mtime only (legitimate compilation writes here too) |
 | Patch compatibility overrides | `PATCH_OVERRIDE true` if `DoNotSanitizeCodeDomPragmaFileName` or `UseLegacySuspiciousPhysicalPathCheck` looks enabled |
 
-Absence of dropped files is **not** proof nobody ran an in-memory command. TrustedSec reproduced a CLR load inside `w3wp.exe` with no shell child and no web shell. Sysmon (or another process-creation log) is the way to see `w3wp` children; if the Sysmon log is missing, the script says so.
+Absence of dropped files is **not** proof nobody ran an in-memory command. TrustedSec reproduced a CLR load inside `w3wp.exe` with no shell child and no web shell.
+
+## 3. How to check w3wp markers (easy)
+
+`PROBED` only means campaign-shaped requests showed up in IIS/HTTPERR. The next question is whether the IIS worker (`w3wp.exe`) started a compiler or a shell.
+
+Paste `scripts/Invoke-NemesIISW3wpCheck.ps1` into PDQ Deploy Once on **that one server** (Local System, timeout 120). Read the last lines:
+
+| Line | Meaning |
+| --- | --- |
+| `W3WP_RESULT   NO_SHELL_CHILD` | No cmd/PowerShell/whoami/certutil/hostname under `w3wp` in the logs we could read |
+| `W3WP_RESULT   VBC_LEAD` | `w3wp` started `vbc.exe`. Worth a look; also happens after a deploy, pool recycle, or first hit of a new page |
+| `W3WP_RESULT   SHELL_CHILD` | `w3wp` started a shell or recon binary. Treat as incident response |
+| `W3WP_SOURCES  NO_PROCESS_LOG` | No Sysmon **and** no Security 4688 parent data. You **cannot** reconstruct last night |
+
+What it uses, in order:
+
+1. **Sysmon** Event ID 1 — best, often not installed.
+2. **Security Event 4688** — only if Audit Process Creation was already on (plus a parent-process field). If it was off last night, this stays empty.
+3. **Prefetch** — `vbc.exe` / `cmd.exe` timestamps only. No parent, so not proof it was IIS. Often disabled on Server.
+4. **Live children** — what `w3wp` has open **right now**. Last night will not appear here after the process exited.
+
+Click-through in Event Viewer if you prefer not to run a script:
+
+- `Applications and Services Logs → Microsoft → Windows → Sysmon → Operational`, Event ID 1, parent image `w3wp.exe`
+- `Windows Logs → Security`, Event ID 4688, Creator/Parent process name contains `w3wp`
+
+Do not paste process command lines into tickets. Those can contain payloads.
 
 A 200 does not prove execution. A 500 can follow a successful payload. Keep “request reached IIS”, “compilation happened”, and “code ran” as three separate conclusions.
 

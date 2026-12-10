@@ -31,6 +31,7 @@ Do not commit `.msu` files to git.
 | [`scripts/Install-NemesIISPatch.ps1`](scripts/Install-NemesIISPatch.ps1) | `wusa /quiet /norestart`. Treat exit **3010** as success. |
 | [`scripts/Confirm-NemesIISPatched.ps1`](scripts/Confirm-NemesIISPatched.ps1) | Post-reboot scan plus W3SVC/WAS. |
 | [`scripts/Invoke-NemesIISHunt.ps1`](scripts/Invoke-NemesIISHunt.ps1) | **Read-only intrusion check.** Field Effect disk IOCs plus TrustedSec leads (`w3wp`→`vbc`, HTTPERR, Temporary ASP.NET Files counts, patch-override switches). No URIs printed. |
+| [`scripts/Invoke-NemesIISW3wpCheck.ps1`](scripts/Invoke-NemesIISW3wpCheck.ps1) | **Follow-up on one `PROBED` host.** Sysmon, Security 4688, Prefetch, live `w3wp` children. No command lines printed. |
 
 Version 2 does **not** map Windows 10. That is how Win10 22H2 / .NET 4.8.1 hosts (KB5137285, `System.Web.dll` 4.8.9366.0) were missed until a later pass.
 
@@ -43,6 +44,7 @@ Version 2 does **not** map Windows 10. That is how Win10 22H2 / .NET 4.8.1 hosts
 5. Reboot.
 6. Run `scripts/Confirm-NemesIISPatched.ps1`. Pass only on `SCAN_RESULT   PATCHED` and the expected `System.Web.dll` version.
 7. Run `scripts/Invoke-NemesIISHunt.ps1` on internet-facing IIS (and any host that was vulnerable before the reboot). Patching does not remove a web shell.
+8. If hunt returns `PROBED` with no disk IOCs, run `scripts/Invoke-NemesIISW3wpCheck.ps1` on that one host. That is the easy `w3wp` child check.
 
 **New to PDQ?** Click-through: [pdq/how-to-run.md](pdq/how-to-run.md) (paste a script into Deploy, Deploy Once, read Output).
 
