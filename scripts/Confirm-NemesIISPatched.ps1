@@ -16,4 +16,24 @@ $boot = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime
 Write-Output ("LastBoot     {0:yyyy-MM-dd HH:mm:ss}" -f $boot)
 Write-Output ("UptimeMin    {0}" -f [int]((Get-Date) - $boot).TotalMinutes)
 Write-Output 'Application services (camera NVR, line-of-business IIS apps) can take a few minutes to accept clients even when W3SVC is Running.'
+Write-Output ''
+Write-Output '=== Patch compatibility overrides (TrustedSec) ==='
+$override = 0
+foreach ($hive in @(
+    'HKLM:\SOFTWARE\Microsoft\.NETFramework\AppContext',
+    'HKLM:\SOFTWARE\Wow6432Node\Microsoft\.NETFramework\AppContext'
+)) {
+    $p = Get-ItemProperty -Path $hive -ErrorAction SilentlyContinue
+    foreach ($n in @(
+        'Switch.System.CodeDom.Compiler.DoNotSanitizeCodeDomPragmaFileName',
+        'Switch.System.Web.UseLegacySuspiciousPhysicalPathCheck'
+    )) {
+        if ($p -and $null -ne $p.$n -and "$($p.$n)" -match '^(1|true)$') {
+            Write-Output ("override {0}" -f $n.Split('.')[-1])
+            $override++
+        }
+    }
+}
+Write-Output ("PATCH_OVERRIDE {0}" -f $(if ($override -gt 0) { 'true' } else { 'false' }))
+Write-Output 'If true, a December 2026 filename/path protection may be switched off. See https://trustedsec.com/blog/nemesiis-detection-and-response'
 exit 0

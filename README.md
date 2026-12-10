@@ -30,7 +30,7 @@ Do not commit `.msu` files to git.
 | [`scripts/Invoke-NemesIISScan.ps1`](scripts/Invoke-NemesIISScan.ps1) | Follow-on scan. Adds Windows 10 21H2/22H2 (**KB5137285**), client SKUs, and a `SCAN_RESULT` line based on file version. Use this if you also have Win10 IIS boxes. |
 | [`scripts/Install-NemesIISPatch.ps1`](scripts/Install-NemesIISPatch.ps1) | `wusa /quiet /norestart`. Treat exit **3010** as success. |
 | [`scripts/Confirm-NemesIISPatched.ps1`](scripts/Confirm-NemesIISPatched.ps1) | Post-reboot scan plus W3SVC/WAS. |
-| [`scripts/Invoke-NemesIISHunt.ps1`](scripts/Invoke-NemesIISHunt.ps1) | **Read-only intrusion check.** Field Effect disk IOCs, WinComponent tasks, new `.aspx` since 2026-12-08, IIS campaign-marker counts (no URIs printed). |
+| [`scripts/Invoke-NemesIISHunt.ps1`](scripts/Invoke-NemesIISHunt.ps1) | **Read-only intrusion check.** Field Effect disk IOCs plus TrustedSec leads (`w3wp`→`vbc`, HTTPERR, Temporary ASP.NET Files counts, patch-override switches). No URIs printed. |
 
 Version 2 does **not** map Windows 10. That is how Win10 22H2 / .NET 4.8.1 hosts (KB5137285, `System.Web.dll` 4.8.9366.0) were missed until a later pass.
 
@@ -57,6 +57,7 @@ Use the **.NET Framework** KB, not the Windows “offering” KB (`KB5139772`, `
 | Windows | .NET Framework | Update | Min `System.Web.dll` (4.x) |
 | --- | --- | --- | --- |
 | Windows 11 26H2 | 3.5 / 4.8.1 | KB5137299 | 4.8.10011.0 |
+| Windows 11 26H1 | 3.5 | KB5138063 | (2.0.50727.9192) |
 | Windows 11 26H1 | 4.8.1 | KB5137297 | 4.8.9366.0 |
 | Windows 11 24H2 / 25H2, Server 2025 | 3.5 / 4.8.1 | KB5137282 | 4.8.9366.0 |
 | Windows 11 23H2 | 3.5 / 4.8.1 | KB5137286 | 4.8.9366.0 |
@@ -96,6 +97,7 @@ HUNT_RESULT   CLEAN
 HUNT_RESULT   PROBED_HTTP400
 HUNT_RESULT   PROBED
 HUNT_RESULT   ARTIFACTS
+PATCH_OVERRIDE true
 ```
 
 How to read those: [docs/intrusion-check.md](docs/intrusion-check.md)
@@ -111,6 +113,10 @@ How to read those: [docs/intrusion-check.md](docs/intrusion-check.md)
 
 Thank you to **Logan Steese** and **Strike Team** for the documents that made this PDQ scan, patch, and verify sequence possible.
 
+Thank you to **Justin Elze** and **TrustedSec** for the [detection and response write-up](https://trustedsec.com/blog/nemesiis-detection-and-response) used in the hunt script (compiler lead, in-process execution, request-shape markers, patch compatibility overrides).
+
 ## Related work
 
-Detection helpers also exist at [offseq/nemesiis-check](https://github.com/offseq/nemesiis-check). This repo is the PDQ Deploy/Inventory packaging and the install/reboot/verify sequence.
+- [TrustedSec — NemesIIS: CVE-2026-142748, Detection, and Response](https://trustedsec.com/blog/nemesiis-detection-and-response) (Justin Elze, 10 Dec 2026). Their public scanner is **active execution**; do not run it on production. Use the host checks here for patch state.
+- [Field Effect — mass exploitation of NemesIIS](https://fieldeffect.com/blog/mass-exploitation-nemesiis-cve-2026-142748) (campaign disk IOCs and tasks).
+- Detection helpers also exist at [offseq/nemesiis-check](https://github.com/offseq/nemesiis-check). This repo is the PDQ Deploy/Inventory packaging and the install/reboot/verify sequence.

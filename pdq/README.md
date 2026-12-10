@@ -13,7 +13,7 @@ Create a PDQ Inventory **PowerShell scanner** (or a Deploy package whose only jo
 | Name | NemesIIS Scan (Version 2) |
 | Type | PowerShell |
 | Script | `scripts/NemesIIS-Version2.ps1` (what we deployed) or `scripts/Invoke-NemesIISScan.ps1` (adds Win10 / KB5137285) |
-| Timeout | 120 seconds |
+| Timeout | 120 seconds (180 for the hunt scanner) |
 | Run as | Local System |
 
 Create a collection (or Deploy target list) from the last line of output:
@@ -31,7 +31,7 @@ Offline hosts stay in a separate collection. Leave them offline until you intend
 
 ## 1b. Intrusion hunt (read-only)
 
-Second Inventory scanner, same timeout / Local System:
+Second Inventory scanner, Local System, timeout **180** seconds:
 
 | Field | Value |
 | --- | --- |

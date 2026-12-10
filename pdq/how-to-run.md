@@ -30,7 +30,7 @@ This is enough to scan, hunt, patch, and confirm. It is also how we ran Version 
    | Setting | Value |
    | --- | --- |
    | Success codes | `0` (scan and hunt always exit 0) |
-   | Timeout | `120` seconds (use `600` for the install package) |
+   | Timeout | `120` seconds (use `180` for the hunt script, `600` for the install package) |
    | Run As | **Deploy User** (this should be local SYSTEM on the target, which is the PDQ default) |
 
 8. Save the package.
