@@ -32,6 +32,7 @@ Do not commit `.msu` files to git.
 | [`scripts/Invoke-NemesIISScan.ps1`](scripts/Invoke-NemesIISScan.ps1) | Follow-on scan. Adds Windows 10 21H2/22H2 (**KB5137285**), client SKUs, and a `SCAN_RESULT` line based on file version. Use this if you also have Win10 IIS boxes. |
 | [`scripts/Install-NemesIISPatch.ps1`](scripts/Install-NemesIISPatch.ps1) | `wusa /quiet /norestart`. Treat exit **3010** as success. |
 | [`scripts/Clear-CbsExclusiveFlag.ps1`](scripts/Clear-CbsExclusiveFlag.ps1) | If install returns **0x800f082f**, set `SessionsPending\Exclusive` to 0. Does not install or reboot. |
+| [`scripts/Invoke-Win10EsuForNemesIIS.ps1`](scripts/Invoke-Win10EsuForNemesIIS.ps1) | Windows 10 hosts that must keep IIS running. Tests ESU readiness, activates a MAK you supply from a file, and refuses KB5137285 until that year is licensed. |
 | [`scripts/Confirm-NemesIISPatched.ps1`](scripts/Confirm-NemesIISPatched.ps1) | Post-reboot scan plus W3SVC/WAS. |
 | [`scripts/Invoke-NemesIISHunt.ps1`](scripts/Invoke-NemesIISHunt.ps1) | **Read-only intrusion check.** Field Effect disk IOCs plus TrustedSec leads (`w3wp`→`vbc`, HTTPERR, Temporary ASP.NET Files counts, patch-override switches). No URIs printed. |
 | [`scripts/Invoke-NemesIISW3wpCheck.ps1`](scripts/Invoke-NemesIISW3wpCheck.ps1) | **Follow-up on one `PROBED` host.** Sysmon, Security 4688, Prefetch, live `w3wp` children. No command lines printed. |
@@ -54,6 +55,8 @@ Version 2 does **not** map Windows 10. That is how Win10 22H2 / .NET 4.8.1 hosts
 Package field notes: [pdq/README.md](pdq/README.md)
 
 What bit us in production: [docs/lessons-learned.md](docs/lessons-learned.md)
+
+Windows 10 hosts that cannot simply stop IIS: [docs/windows10-esu.md](docs/windows10-esu.md)
 
 ## KB and file-version matrix
 

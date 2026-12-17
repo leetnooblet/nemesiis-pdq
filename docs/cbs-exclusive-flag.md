@@ -40,7 +40,7 @@ Do not take ownership of the Component Based Servicing key, and do not replace i
 
 ## What this does not fix
 
-`Exclusive` already **0**, and the DLL still rolls back a few minutes after reboot, is a different failure. Clearing a flag that is already clear will not make that package stay. On Windows 10 after its servicing end date, KB5137285 can install and then revert when the host is not entitled to Extended Security Updates. Leave that host on the containment you already chose (IIS stopped, for example). Do not keep reinstalling the same MSU.
+`Exclusive` already **0**, and the DLL still rolls back a few minutes after reboot, is a different failure. Clearing a flag that is already clear will not make that package stay. On Windows 10 after its servicing end date, KB5137285 can install and then revert when the host is not entitled to Extended Security Updates. Stopping IIS is enough when the site can be down. When IIS has to stay up, follow [windows10-esu.md](windows10-esu.md). Do not keep reinstalling the same MSU while that year is unlicensed.
 
 These also returned 0x800f082f and are not the fix:
 
