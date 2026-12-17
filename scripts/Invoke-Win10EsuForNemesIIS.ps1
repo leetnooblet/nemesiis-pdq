@@ -70,7 +70,8 @@ function Get-ReadyState {
     $dll = 'ABSENT'
     $dllVersion = $null
     if (Test-Path -LiteralPath $dllPath) {
-        $dllVersion = [version](Get-Item -LiteralPath $dllPath).VersionInfo.FileVersion
+        $info = (Get-Item -LiteralPath $dllPath).VersionInfo
+        $dllVersion = [version]('{0}.{1}.{2}.{3}' -f $info.FileMajorPart, $info.FileMinorPart, $info.FileBuildPart, $info.FilePrivatePart)
         $dll = $dllVersion.ToString()
     }
     $esuYear = $Year
