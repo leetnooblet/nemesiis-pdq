@@ -31,6 +31,7 @@ Do not commit `.msu` files to git.
 | [`scripts/NemesIIS-Version2.ps1`](scripts/NemesIIS-Version2.ps1) | **The scan we actually ran from PDQ.** IIS/ASP.NET, .NET release, `System.Web.dll`, expected Server 2016/2019/2022 KBs, `KB_STATUS` / `IIS_STATUS` summary. |
 | [`scripts/Invoke-NemesIISScan.ps1`](scripts/Invoke-NemesIISScan.ps1) | Follow-on scan. Adds Windows 10 21H2/22H2 (**KB5137285**), client SKUs, and a `SCAN_RESULT` line based on file version. Use this if you also have Win10 IIS boxes. |
 | [`scripts/Install-NemesIISPatch.ps1`](scripts/Install-NemesIISPatch.ps1) | `wusa /quiet /norestart`. Treat exit **3010** as success. |
+| [`scripts/Clear-CbsExclusiveFlag.ps1`](scripts/Clear-CbsExclusiveFlag.ps1) | If install returns **0x800f082f**, set `SessionsPending\Exclusive` to 0. Does not install or reboot. |
 | [`scripts/Confirm-NemesIISPatched.ps1`](scripts/Confirm-NemesIISPatched.ps1) | Post-reboot scan plus W3SVC/WAS. |
 | [`scripts/Invoke-NemesIISHunt.ps1`](scripts/Invoke-NemesIISHunt.ps1) | **Read-only intrusion check.** Field Effect disk IOCs plus TrustedSec leads (`w3wp`→`vbc`, HTTPERR, Temporary ASP.NET Files counts, patch-override switches). No URIs printed. |
 | [`scripts/Invoke-NemesIISW3wpCheck.ps1`](scripts/Invoke-NemesIISW3wpCheck.ps1) | **Follow-up on one `PROBED` host.** Sysmon, Security 4688, Prefetch, live `w3wp` children. No command lines printed. |
@@ -42,7 +43,7 @@ Version 2 does **not** map Windows 10. That is how Win10 22H2 / .NET 4.8.1 hosts
 1. Copy `scripts/NemesIIS-Version2.ps1` into a PDQ Deploy (or Inventory scanner) package if you want the exact scan we used. Prefer `Invoke-NemesIISScan.ps1` if you have Windows 10 IIS.
 2. Target IIS hosts that are `KB_STATUS NOT PATCHED` (Version 2) or `SCAN_RESULT   VULNERABLE` (follow-on scan).
 3. Download the MSU for that OS + .NET combination.
-4. Deploy `scripts/Install-NemesIISPatch.ps1 -MsuPath <file.msu>` as **LOCAL SYSTEM**. Treat `wusa` exit **3010** as success.
+4. Deploy `scripts/Install-NemesIISPatch.ps1 -MsuPath <file.msu>` as **LOCAL SYSTEM**. Treat `wusa` exit **3010** as success. If servicing returns **0x800f082f** and `SessionsPending\Exclusive` is not 0, run [`scripts/Clear-CbsExclusiveFlag.ps1`](scripts/Clear-CbsExclusiveFlag.ps1) as LOCAL SYSTEM and retry the install. See [docs/cbs-exclusive-flag.md](docs/cbs-exclusive-flag.md). That flag does not fix a package that installs and then rolls back.
 5. Reboot.
 6. Run `scripts/Confirm-NemesIISPatched.ps1`. Pass only on `SCAN_RESULT   PATCHED` and the expected `System.Web.dll` version.
 7. Run `scripts/Invoke-NemesIISHunt.ps1` on internet-facing IIS (and any host that was vulnerable before the reboot). Patching does not remove a web shell.
